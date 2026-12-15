@@ -72,16 +72,16 @@ def audit_account(trades_df: pd.DataFrame, rules_config: dict, initial_balance: 
             'day_profit': group['profit'].sum()
         })
         
+    equities = np.array([initial_balance] + [e['equity'] for e in equity_curve])
     if dd_type == 'Trailing Intradía':
-        peaks = np.maximum.accumulate([initial_balance] + [e['equity'] for e in equity_curve])
-        equities = np.array([initial_balance] + [e['equity'] for e in equity_curve])
+        peaks = np.maximum.accumulate(equities)
         drawdowns = peaks - equities
         max_dd_val = np.max(drawdowns)
-        max_dd_pct = (max_dd_val / max_equity_hwm) * 100.0 if max_equity_hwm > 0 else 0.0
+        max_dd_pct = (max_dd_val / initial_balance) * 100.0 if initial_balance > 0 else 0.0
     else:
-        min_eq = min([e['equity'] for e in equity_curve])
+        min_eq = np.min(equities)
         max_dd_val = initial_balance - min_eq if min_eq < initial_balance else 0.0
-        max_dd_pct = (max_dd_val / initial_balance) * 100.0
+        max_dd_pct = (max_dd_val / initial_balance) * 100.0 if initial_balance > 0 else 0.0
         
     total_net_profit = running_balance - initial_balance
     positive_days = [d['day_profit'] for d in daily_stats if d['day_profit'] > 0]
@@ -91,9 +91,17 @@ def audit_account(trades_df: pd.DataFrame, rules_config: dict, initial_balance: 
     
     daily_dd_passed = max_daily_dd_val <= daily_dd_limit_pct
     max_dd_passed = max_dd_pct <= max_dd_limit_pct
-    consistency_passed = consistency_pct <= consistency_limit_pct or total_net_profit <= 0
-    min_days_passed = trading_days_count >= min_trading_days
     
+    if consistency_limit_pct <= 0.0:
+        consistency_passed = True
+    else:
+        consistency_passed = consistency_pct <= consistency_limit_pct or total_net_profit <= 0
+        
+    if min_trading_days <= 0:
+        min_days_passed = True
+    else:
+        min_days_passed = trading_days_count >= min_trading_days
+        
     failures = []
     if not daily_dd_passed:
         failures.append(f"Exceso de Drawdown Diario: {max_daily_dd_val:.2f}% (Límite: {daily_dd_limit_pct}%)")
@@ -126,4 +134,5 @@ def audit_account(trades_df: pd.DataFrame, rules_config: dict, initial_balance: 
         'equity_curve': equity_curve,
         'daily_stats': daily_stats
     }
+
 
