@@ -1,0 +1,181 @@
+import streamlit as st
+import pandas as pd
+import numpy as np
+from datetime import datetime
+
+from src.prop_rules_engine import audit_account
+from src.toxicity_detector import detect_toxicity
+from src.sample_data import generate_sample_profile, load_multi_format_trades
+
+st.set_page_config(
+    page_title="Prop Firm Auditor | B2B Institutional Risk Suite",
+    page_icon="🛡️",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+st.markdown("""
+<style>
+    .main-header { font-size: 2.2rem; font-weight: 800; color: #1E3A8A; margin-bottom: 0.1rem; }
+    .sub-header { font-size: 1.1rem; color: #4B5563; margin-bottom: 2rem; }
+    .status-apto { background-color: #DEF7EC; color: #03543F; padding: 1rem; border-radius: 0.5rem; font-weight: 700; font-size: 1.3rem; text-align: center; border: 1px solid #84E1BC; }
+    .status-warning { background-color: #FEF08A; color: #713F12; padding: 1rem; border-radius: 0.5rem; font-weight: 700; font-size: 1.3rem; text-align: center; border: 1px solid #FDE047; }
+    .status-rejected { background-color: #FDE8E8; color: #9B1C1C; padding: 1rem; border-radius: 0.5rem; font-weight: 700; font-size: 1.3rem; text-align: center; border: 1px solid #F8B4B4; }
+</style>
+""", unsafe_allow_html=True)
+
+st.sidebar.markdown("### ⚙️ Parámetros de Prop Firm")
+initial_balance = st.sidebar.number_input("Capital de Cuenta ($)", min_value=10000, max_value=200000, value=100000, step=10000)
+dd_type = st.sidebar.selectbox("Tipo de Drawdown", ["Trailing Intradía", "Estático"])
+daily_dd_limit = st.sidebar.slider("Límite Drawdown Diario (%)", min_value=1.0, max_value=10.0, value=5.0, step=0.5)
+max_dd_limit = st.sidebar.slider("Límite Drawdown Máximo (%)", min_value=2.0, max_value=20.0, value=10.0, step=0.5)
+consistency_limit = st.sidebar.slider("Límite de Consistencia (%)", min_value=10.0, max_value=80.0, value=40.0, step=5.0)
+a_book_cost = st.sidebar.number_input("Costo Real A-Book (bps)", min_value=0.0, max_value=10.0, value=2.0, step=0.5)
+
+rules_config = {
+    'daily_dd_limit_pct': daily_dd_limit,
+    'max_dd_limit_pct': max_dd_limit,
+    'dd_type': dd_type,
+    'consistency_limit_pct': consistency_limit,
+    'min_trading_days': 5
+}
+
+st.markdown('<div class="main-header">🛡️ Prop Firm Auditor | Enterprise Risk Suite</div>', unsafe_allow_html=True)
+st.markdown('<div class="sub-header">Plataforma institucional B2B para auditoría forense de prop firms, detección de toxicidad y arbitraje de latencia.</div>', unsafe_allow_html=True)
+
+tab1, tab2 = st.tabs(["🛡️ Auditoría de Riesgo & Toxicidad", "📘 Manual de Comité de Riesgo"])
+with tab1:
+    col_input1, col_input2 = st.columns([1, 1])
+    with col_input1:
+        data_source = st.selectbox(
+            "Seleccionar Fuente de Datos del Aspirante",
+            ["Demo: 1. Trader Sistemático Apto", "Demo: 2. Trader con Martingala Oculta", "Demo: 3. Trader con Phantom Alpha / Arbitraje de Latencia", "Subir Estados de Cuenta (PDF, Excel, HTML, CSV)"]
+        )
+        
+    trades_df = None
+    if "Demo:" in data_source:
+        profile_name = data_source.replace("Demo: ", "")
+        trades_df = generate_sample_profile(profile_name)
+        st.info(f"Cargado perfil de demostración: **{profile_name}** ({len(trades_df)} operaciones analizadas).")
+    else:
+        uploaded_files = st.file_uploader(
+            "Sube uno o varios estados de cuenta (PDF, Excel, HTML MT4/MT5 o CSV)",
+            type=["csv", "pdf", "xlsx", "xls", "html", "htm"],
+            accept_multiple_files=True
+        )
+        if uploaded_files:
+            try:
+                trades_df = load_multi_format_trades(uploaded_files)
+                if not trades_df.empty:
+                    st.success(f"Archivos cargados exitosamente: {len(trades_df)} operaciones procesadas en total.")
+                else:
+                    st.warning("No se pudieron extraer operaciones válidas de los archivos subidos.")
+            except Exception as e:
+                st.error(f"Error procesando archivos: {e}")
+                
+    if trades_df is not None and not trades_df.empty:
+        audit_res = audit_account(trades_df, rules_config, initial_balance=initial_balance)
+        tox_res = detect_toxicity(trades_df, a_book_cost_bps=a_book_cost)
+        
+        metrics = audit_res['metrics']
+        tox_metrics = tox_res['metrics']
+        
+        if audit_res['passed_all'] and tox_res['toxicity_score'] < 30.0:
+            exec_status = "🟢 APTO A-BOOK"
+            status_class = "status-apto"
+        elif tox_res['toxicity_score'] >= 70.0 or not audit_res['passed_all']:
+            exec_status = "🔴 RECHAZADO POR TOXICIDAD / REGLAS"
+            status_class = "status-rejected"
+        else:
+            exec_status = "🟡 REDUCIR LOTAJE 50% (ZONA GRIS)"
+            status_class = "status-warning"
+            
+        st.markdown(f'<div class="{status_class}">SEMAFORO EJECUTIVO: {exec_status}</div>', unsafe_allow_html=True)
+        st.write("")
+        
+        m1, m2, m3, m4, m5, m6 = st.columns(6)
+        m1.metric("Equity Final", f"${metrics['final_equity']:,.2f}", f"${metrics['total_net_profit']:,.2f}")
+        m2.metric("Max Daily DD", f"{metrics['max_daily_dd_pct']:.2f}%", f"Límite: {daily_dd_limit}%")
+        m3.metric("Max Trailing DD", f"{metrics['max_dd_pct']:.2f}%", f"Límite: {max_dd_limit}%")
+        m4.metric("Score Toxicidad", f"{tox_res['toxicity_score']:.1f} / 100", "Forense")
+        m5.metric("Índice LSDI", f"{tox_metrics['lsdi_pct']:.1f}%", f"{a_book_cost} bps costo")
+        m6.metric("Prob. Ruina (30d)", f"{tox_metrics['prob_ruin_30']:.1f}%", f"MC 1k iter")
+        
+        st.markdown("### 📈 Curva de Equidad vs Límites de Riesgo")
+        eq_df = pd.DataFrame(audit_res['equity_curve'])
+        if not eq_df.empty:
+            eq_df['time'] = pd.to_datetime(eq_df['time'])
+            eq_df = eq_df.set_index('time')
+            st.line_chart(eq_df['equity'])
+            
+        col_res1, col_res2 = st.columns(2)
+        with col_res1:
+            st.markdown("#### 📋 Desglose de Reglas Prop Firm")
+            st.write(f"- **Drawdown Diario ({daily_dd_limit}%):** {'✅ Aprobado' if metrics['daily_dd_passed'] else '❌ Incumplido'}")
+            st.write(f"- **Drawdown Máximo ({max_dd_limit}% - {dd_type}):** {'✅ Aprobado' if metrics['max_dd_passed'] else '❌ Incumplido'}")
+            st.write(f"- **Regla de Consistencia ({consistency_limit}%):** {'✅ Aprobado' if metrics['consistency_passed'] else '❌ Incumplido'} (Mejor día: {metrics['consistency_pct']:.1f}%)")
+            st.write(f"- **Días Mínimos Operados (5):** {'✅ Aprobado' if metrics['min_days_passed'] else '❌ Incumplido'} ({metrics['trading_days_count']} días)")
+            
+        with col_res2:
+            st.markdown("#### 🔬 Hallazgos de Toxicidad y Phantom Alpha")
+            st.write(f"- **Trades < 15 Segundos (Arbitraje):** {tox_metrics['pct_short_trades']:.1f}% del total")
+            st.write(f"- **Score Martingala / Grid Escalado:** {tox_metrics['martingale_score']:.1f}%")
+            st.write(f"- **Costo Estimado de Deslizamiento (A-Book):** ${tox_metrics['estimated_slippage_cost']:,.2f}")
+            st.write(f"- **Probabilidad de Ruina (90 días):** {tox_metrics['prob_ruin_90']:.1f}%")
+            
+        if audit_res['failures']:
+            st.markdown("#### ⚠️ Incumplimientos Detectados:")
+            for f in audit_res['failures']:
+                st.warning(f)
+                
+        report_md = f"""# Dictamen Ejecutivo White-Label - Prop Firm Auditor
+**Fecha de Auditoría:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+**Estado Ejecutivo:** {exec_status}
+
+## Resumen de Métricas Clave
+- Capital Inicial: ${initial_balance:,.2f}
+- Equity Final: ${metrics['final_equity']:,.2f} (Neto: ${metrics['total_net_profit']:,.2f})
+- Max Daily Drawdown: {metrics['max_daily_dd_pct']:.2f}% (Límite: {daily_dd_limit}%)
+- Max Trailing Drawdown: {metrics['max_dd_pct']:.2f}% (Límite: {max_dd_limit}%)
+- Score de Toxicidad: {tox_res['toxicity_score']:.1f} / 100
+- Live Slippage Decay Index (LSDI): {tox_metrics['lsdi_pct']:.1f}%
+- Probabilidad de Ruina Monte Carlo (30 días): {tox_metrics['prob_ruin_30']:.1f}%
+
+## Incumplimientos y Observaciones
+{chr(10).join(['- ' + f for f in audit_res['failures']]) if audit_res['failures'] else '- Ningún incumplimiento normativo detectado.'}
+
+---
+*Emitido por Prop Firm Auditor Enterprise Risk Engine B2B*
+"""
+        st.download_button(
+            label="📥 Descargar Dictamen Ejecutivo White-Label (.md)",
+            data=report_md,
+            file_name=f"Dictamen_Auditoria_{datetime.now().strftime('%Y%m%d_%H%M%S')}.md",
+            mime="text/markdown"
+        )
+    else:
+        st.info("Seleccione un perfil de demostración o cargue un archivo CSV para iniciar la auditoría.")
+
+with tab2:
+    st.markdown("### 📘 Manual del Comité de Riesgo & Glosario Metodológico")
+    st.markdown("""
+    Este manual detalla las metodologías cuantitativas utilizadas por el motor de riesgo B2B de **Prop Firm Auditor** para evaluar la viabilidad de los traders antes de su asignación de capital real (A-Book).
+    
+    #### 1. Índice LSDI (Live Slippage Decay Index)
+    El **LSDI** mide el impacto estimado de pasar un historial operado en entornos B-Book (con latencia nula y ejecución sintética optimizada) a un entorno institucional real A-Book. Se calcula como:
+    $$\\text{LSDI} = \\frac{\\text{Costo Estimado de Deslizamiento en A-Book (bps)}}{\\text{Beneficio Bruto Total}} \\times 100$$
+    * **Interpretación:** Un LSDI superior al 35% indica que la estrategia depende críticamente de condiciones de ejecución ideales que no sobrevivirán en el mercado interbancario real.
+    
+    #### 2. Phantom Alpha y Arbitraje de Latencia
+    Detecta operaciones de ultra corta duración (< 15 segundos) que explotan ineficiencias temporales de feeds de precios o latencia de brokers B-Book. 
+    * **Impacto:** Las prop firms que operan este tipo de perfil sufren pérdidas severas al replicarlas en proveedores de liquidez Tier-1.
+    
+    #### 3. Detección de Martingala Oculta y Grid Escalado
+    Analiza la correlación entre resultados negativos y el incremento artificial del volumen operado. Los traders que escalan lotes tras pérdidas presentan distribuciones de cola gruesa (*fat-tailed risks*) que destruyen las cuentas en eventos de cisne negro.
+    
+    #### 4. Criterios de Asignación de Capital
+    * **🟢 APTO A-BOOK:** Score de toxicidad < 30 y cumplimiento total de reglas de drawdown y consistencia. Apto para transferencia directa a LP Tier-1.
+    * **🟡 REDUCIR LOTAJE 50%:** Estrategia viable pero con riesgos moderados de deslizamiento o concentración. Se recomienda asignación reducida con supervisión estricta.
+    * **🔴 RECHAZADO POR TOXICIDAD:** Patrones evidentes de arbitraje de latencia, martingala extrema o violación de drawdowns institucionales.
+    """)
+
