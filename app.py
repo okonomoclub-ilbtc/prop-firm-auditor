@@ -1,3 +1,4 @@
+import re
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -8,7 +9,7 @@ from src.toxicity_detector import detect_toxicity
 from src.sample_data import generate_sample_profile, load_multi_format_trades
 
 st.set_page_config(
-    page_title="Prop Firm Auditor | B2B Institutional Risk Suite",
+    page_title="🛡️ Prop-Firm Auditor | Auditor Institucional de Cuentas de Fondeo",
     page_icon="🛡️",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -48,23 +49,26 @@ rules_config = {
     'min_trading_days': min_trading_days_sidebar
 }
 
-st.markdown('<div class="main-header">🛡️ Prop Firm Auditor | Enterprise Risk Suite</div>', unsafe_allow_html=True)
-st.markdown('<div class="sub-header">Plataforma institucional B2B para auditoría forense de prop firms, detección de toxicidad y arbitraje de latencia.</div>', unsafe_allow_html=True)
+st.markdown('<div class="main-header">🛡️ Prop-Firm Auditor | Auditor Institucional de Cuentas de Fondeo</div>', unsafe_allow_html=True)
+st.markdown('<div class="sub-header">Suite de Gestión de Riesgos Empresariales & Detección de Toxicidad</div>', unsafe_allow_html=True)
 
 tab1, tab2 = st.tabs(["🛡️ Auditoría de Riesgo & Toxicidad", "📘 Manual de Comité de Riesgo"])
 with tab1:
     st.markdown("### 📋 Cargar Reglas de la Cuenta (Opcional — Anula la barra lateral)")
-    rule_preset = st.selectbox("Selector Rápido de Reglas", ["Manual / Barra Lateral", "FTMO 2-Step", "FundedNext Stellar", "Apex Trailing"])
-    
-    preset_default_text = ""
-    if rule_preset == "FTMO 2-Step":
-        preset_default_text = "Capital 10000, perdida diaria 5%, perdida maxima 10%, dias minimos 4, consistencia 0"
-    elif rule_preset == "FundedNext Stellar":
-        preset_default_text = "Capital 6000, perdida diaria 5%, perdida maxima 10%, dias minimos 0, consistencia 50"
-    elif rule_preset == "Apex Trailing":
-        preset_default_text = "Capital 50000, perdida diaria 0, perdida maxima 6%, dias minimos 0, consistencia 0"
 
-    rule_text = st.text_area("O pega aquí las reglas de tu cuenta (ej. 'Capital 6000, perdida diaria 5%, perdida maxima 10%, dias minimos 3, sin consistencia')", value=preset_default_text)
+    with st.expander("📋 Cargar Reglas de la Cuenta (PDF hasta 200 MB o Texto — Anula la barra lateral)", expanded=False):
+        reglas_pdf = st.file_uploader(
+            "Sube el PDF con las reglas de tu cuenta de fondeo (máx. 200 MB)",
+            type=["pdf", "txt"],
+            key="uploader_reglas_pdf",
+        )
+        reglas_texto = st.text_area(
+            "O escribe / pega aquí las reglas manualmente:",
+            placeholder="Ej. Capital 6000, perdida diaria 5%, perdida maxima 10%, dias minimos 0, sin consistencia",
+            key="texto_reglas_manual",
+        )
+
+    reglas_activas_desde_archivo = bool(reglas_pdf) or bool((reglas_texto or "").strip())
     
     active_balance = initial_balance
     active_daily_dd = daily_dd_limit
@@ -72,31 +76,48 @@ with tab1:
     active_min_days = min_trading_days_sidebar
     active_consistency = consistency_limit
     
-    if rule_preset != "Manual / Barra Lateral" or rule_text.strip() != "":
-        text_to_parse = rule_text.lower()
-        cap_match = re.search(r'capital\s*(?:de)?\s*\$?([\d,\.]+)', text_to_parse)
+    if reglas_activas_desde_archivo:
+        pdf_text = ""
+        if reglas_pdf is not None:
+            try:
+                import io
+                import pdfplumber
+                with pdfplumber.open(io.BytesIO(reglas_pdf.read())) as pdf:
+                    for page in pdf.pages:
+                        page_text = page.extract_text()
+                        if page_text:
+                            pdf_text += page_text + "\n"
+            except Exception as e:
+                st.warning(f"No se pudo extraer texto del PDF subido: {e}")
+        texto_combinado = (pdf_text + "\n" + (reglas_texto or "")).lower()
+
+        cap_match = re.search(r'capital\\s*(?:de)?\\s*\\$?([\\d,\\.]+)', texto_combinado)
         if cap_match:
             try: active_balance = float(cap_match.group(1).replace(',', ''))
             except: pass
-        d_dd_match = re.search(r'(?:diaria|daily|diario)\s*(?:dd|drawdown|perdida|pérdida)?\s*([\d,\.]+)%?', text_to_parse)
+        d_dd_match = re.search(r'(?:diaria|daily|diario)\\s*(?:dd|drawdown|perdida|pérdida)?\\s*([\\d,\\.]+)%?', texto_combinado)
         if d_dd_match:
             try: active_daily_dd = float(d_dd_match.group(1).replace(',', ''))
             except: pass
-        m_dd_match = re.search(r'(?:maxima|máxima|max)\s*(?:dd|drawdown|perdida|pérdida)?\s*([\d,\.]+)%?', text_to_parse)
+        m_dd_match = re.search(r'(?:maxima|máxima|max)\\s*(?:dd|drawdown|perdida|pérdida)?\\s*([\\d,\\.]+)%?', texto_combinado)
         if m_dd_match:
             try: active_max_dd = float(m_dd_match.group(1).replace(',', ''))
             except: pass
-        m_days_match = re.search(r'(?:dias|días)\s*(?:minimos|mínimos|min)?\s*(\d+)', text_to_parse)
+        m_days_match = re.search(r'(?:dias|días)\\s*(?:minimos|mínimos|min)?\\s*(\d+)', texto_combinado)
         if m_days_match:
             try: active_min_days = int(m_days_match.group(1))
             except: pass
-        if 'sin consistencia' in text_to_parse or 'consistency 0' in text_to_parse or 'consistencia 0' in text_to_parse:
+        if 'sin consistencia' in texto_combinado or 'consistency 0' in texto_combinado or 'consistencia 0' in texto_combinado:
             active_consistency = 0.0
         else:
-            cons_match = re.search(r'consistencia\s*([\d,\.]+)%?', text_to_parse)
+            cons_match = re.search(r'consistencia\\s*([\\d,\\.]+)%?', texto_combinado)
             if cons_match:
                 try: active_consistency = float(cons_match.group(1).replace(',', ''))
                 except: pass
+
+        st.success("📋 Modo Activo: Reglas Cargadas desde PDF/Texto (Barra lateral anulada)")
+    else:
+        st.info("⚙️ Modo Activo: Parámetros de la Barra Lateral")
 
     effective_rules_config = {
         'daily_dd_limit_pct': active_daily_dd,
