@@ -1,3 +1,5 @@
+from pathlib import Path
+from auth_portal import enforce_auth_gate
 import re
 import streamlit as st
 import pandas as pd
@@ -14,6 +16,13 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+enforce_auth_gate(
+    "Prop-Firm Auditor | Auditor Institucional de Cuentas de Fondeo",
+    "Audita tu historial real de MetaTrader 5 y verifica si sobrevives a las reglas de tu cuenta de fondeo antes de pagar otro examen.",
+    Path(__file__).parent
+)
+
 
 st.markdown("""
 <style>
@@ -50,7 +59,27 @@ rules_config = {
 }
 
 st.markdown('<div class="main-header">🛡️ Prop-Firm Auditor | Auditor Institucional de Cuentas de Fondeo</div>', unsafe_allow_html=True)
-st.markdown('<div class="sub-header">Suite de Gestión de Riesgos Empresariales & Detección de Toxicidad</div>', unsafe_allow_html=True)
+st.markdown('<div class="sub-header">Suite de Gestión de Riesgos Empresariales & Detección de Toxicidad</div>
+
+with st.expander("📘 Guía Rápida: Cómo Auditar tu Cuenta de Fondeo Paso a Paso (Si es tu Primera Vez)", expanded=False):
+    st.markdown("""
+    ### 🎛️ Cómo Usar Prop-Firm Auditor en 3 Pasos Sencillos
+
+    1. **Configura las Reglas de tu Empresa de Fondeo (Barra Lateral Izquierda):**
+       - **Capital de Cuenta ($):** Pon el tamaño del examen que vas a presentar (ej. `6000`, `50000` o `100000`).
+       - **Tipo de Drawdown:** Elige **Trailing Intradía** (si el límite sube con tus ganancias flotantes) o **Estático** (si es fijo sobre el balance inicial).
+       - **Límite Drawdown Diario y Máximo:** Están configurados por defecto en los estándares habituales (`5%` diario y `10%` máximo).
+       - **Costo Real A-Book (bps):** Déjalo en `2.0` bps (simula el deslizamiento real cuando pasas de cuenta Demo a cuenta fondeada en vivo).
+       - *Tip:* Si tienes el contrato PDF de la empresa de fondeo, súbelo en el recuadro **Cargar Reglas de la Cuenta** y el sistema leerá las reglas automáticamente.
+
+    2. **Sube tu Historial de Operaciones (MetaTrader 4 / MetaTrader 5 / CSV):**
+       - Abre tu MetaTrader 5 → pestaña **Historial** → clic derecho → **Informe → Open XML (MS Office Excel)** o **HTML**.
+       - Sube ese archivo en la zona de carga inferior. Si aún no tienes un archivo a mano, usa el botón de **Perfil Simulado** para ver cómo funciona el auditor.
+
+    3. **Lee tu Dictamen de Supervivencia y Qué Ajustar:**
+       - El motor ejecutará **1,000 simulaciones Monte Carlo** mezclando tus rachas perdedoras y detectará si tu tamaño de lote actual violaría las reglas antes de alcanzar el objetivo de ganancia.
+    """)
+', unsafe_allow_html=True)
 
 tab1, tab2 = st.tabs(["🛡️ Auditoría de Riesgo & Toxicidad", "📘 Manual de Comité de Riesgo"])
 with tab1:
