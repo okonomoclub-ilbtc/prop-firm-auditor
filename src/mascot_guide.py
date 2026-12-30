@@ -117,7 +117,7 @@ def _svg_analizando() -> str:
     </g>
     <!-- Clipboard with mini chart -->
     <g transform="translate(69,62) rotate(-8)">
-      <rect x="0" y="0" width="32" height="38" rx="4" fill="#FEFCE8" stroke="#64748B" stroke-width="2"/>
+      
       <rect x="9" y="-4" width="14" height="7" rx="2" fill="#475569"/>
       <polyline points="5,26 11,20 17,23 23,12 28,15" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
       <line x1="5" y1="30" x2="27" y2="30" stroke="#DC2626" stroke-width="1.6" stroke-dasharray="3,2"/>
@@ -134,7 +134,7 @@ def _svg_ups_caida() -> str:
   {_SVG_COMMON_STYLE}
   <!-- Oops sign -->
   <g transform="translate(68,6) rotate(9)">
-    <rect x="0" y="0" width="44" height="24" rx="6" fill="#FEE2E2" stroke="#DC2626" stroke-width="2.2"/>
+    
     <text x="22" y="16" font-family="system-ui, sans-serif" font-size="12" font-weight="800" fill="#991B1B" text-anchor="middle">¡Ups!</text>
   </g>
   <g class="wobble">
@@ -251,7 +251,7 @@ def _svg_veredicto_riesgo() -> str:
       <path d="M53 69 Q60 65 67 69" fill="none" stroke="#334155" stroke-width="1.9" stroke-linecap="round"/>
       <!-- Band-aid on cheek -->
       <g transform="translate(71,62) rotate(-20)">
-        <rect x="0" y="0" width="14" height="7" rx="3" fill="#FDE68A" stroke="#D97706" stroke-width="1.2"/>
+        
         <rect x="5" y="1" width="4" height="5" fill="#FEF3C7"/>
       </g>
     </g>
@@ -294,7 +294,7 @@ _THEMES = {
         "border": "#6EE7B7",
         "title_color": "#065F46",
         "text_color": "#064E3B",
-        "badge": "DICTAMEN EN LENGUAJE HUMANO",
+        "badge": "DICTAMEN CUANTITATIVO",
         "svg": _svg_veredicto_aprobado,
     },
     "veredicto_riesgo": {
