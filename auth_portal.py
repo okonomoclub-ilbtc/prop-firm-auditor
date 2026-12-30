@@ -7,11 +7,15 @@ import streamlit as st
 def _get_secret(key: str, default: str) -> str:
     try:
         if key in st.secrets:
-            return str(st.secrets[key])
+            return str(st.secrets[key]).strip().strip('"').strip("'")
+        for sec_name in st.secrets:
+            sec_val = st.secrets[sec_name]
+            if isinstance(sec_val, dict) and key in sec_val:
+                return str(sec_val[key]).strip().strip('"').strip("'")
     except Exception:
         pass
     if key in os.environ:
-        return str(os.environ[key])
+        return str(os.environ[key]).strip().strip('"').strip("'")
     return default
 
 def _save_lead(project_root: Path, nombre: str, email: str, metodo: str, app_name: str) -> None:
@@ -31,9 +35,7 @@ def _save_lead(project_root: Path, nombre: str, email: str, metodo: str, app_nam
         pass
 
 def enforce_auth_gate(app_title: str, app_subtitle: str, project_root: Path) -> str:
-    admin_pwd = _get_secret("ADMIN_PASSWORD", "ADMIN2026")
-    client_pwd = _get_secret("CLIENT_PASSWORD", "QUANT2026")
-    trial_pwd = _get_secret("TRIAL_PASSWORD", "BETA7DIAS")
+    admin_pwd = _get_secret("ADMIN_PASSWORD", "")
 
     if "rol" not in st.session_state:
         st.session_state["rol"] = None
@@ -44,7 +46,6 @@ def enforce_auth_gate(app_title: str, app_subtitle: str, project_root: Path) -> 
     if "cookies_aceptadas" not in st.session_state:
         st.session_state["cookies_aceptadas"] = False
 
-    # Verificar inicio de sesion nativo con Google OAuth (st.login)
     try:
         if hasattr(st, "user") and getattr(st.user, "is_logged_in", False):
             g_email = getattr(st.user, "email", "")
@@ -64,19 +65,19 @@ def enforce_auth_gate(app_title: str, app_subtitle: str, project_root: Path) -> 
         if not st.session_state["cookies_aceptadas"]:
             c1, c2 = st.columns([4, 1])
             c1.info("🍪 **Aviso de Cookies y Privacidad:** Usamos cookies técnicas estrictamente necesarias para mantener tu sesión y gestionar tu pase de prueba gratuita de 7 días.")
-            if c2.button("Aceptar Cookies", use_container_width=True):
+            if c2.button("Aceptar Cookies", use_container_width=True, key="btn_cookies_pf"):
                 st.session_state["cookies_aceptadas"] = True
                 st.rerun()
 
-        tab_reg, tab_google, tab_key = st.tabs([
+        tab_reg, tab_google, tab_admin = st.tabs([
             "✉️ Prueba Gratis 7 Días (Con Correo)",
             "🔵 Continuar con Google",
-            "🔑 Acceso con Clave Directa"
+            "🔑 Acceso Administrador"
         ])
 
         with tab_reg:
             st.markdown("#### Crea tu acceso gratuito por 7 días")
-            with st.form("register_email_form"):
+            with st.form("register_email_form_pf"):
                 reg_name = st.text_input("Tu Nombre o Alias de Trader", placeholder="Ej. Carlos M.")
                 reg_email = st.text_input("Tu Correo Electrónico (para activar tu pase y soporte)", placeholder="tu.correo@ejemplo.com")
                 acepta_legal = st.checkbox("Acepto los Términos de Uso, la Política de Privacidad y el Descargo de Riesgo del software.", value=True)
@@ -100,46 +101,40 @@ def enforce_auth_gate(app_title: str, app_subtitle: str, project_root: Path) -> 
             st.markdown("#### Acceso rápido con tu cuenta de Google")
             st.caption("Al continuar con Google, autorizas el uso de tu nombre y correo electrónico exclusivamente para gestionar tu acceso y soporte técnico.")
             if hasattr(st, "login"):
-                if st.button("🔵 Iniciar Sesión con Google", type="primary", use_container_width=True):
+                if st.button("🔵 Iniciar Sesión con Google", type="primary", use_container_width=True, key="btn_google_pf"):
                     try:
                         st.login("google")
-                    except Exception as err:
-                        st.error(f"Detalle técnico OAuth: {err}")
+                    except Exception:
+                        st.info("ℹ️ El inicio con Google está en configuración. Usa la pestaña **Prueba Gratis 7 Días (Con Correo)** para ingresar de inmediato.")
             else:
                 st.info("ℹ️ Usa la pestaña **Prueba Gratis 7 Días (Con Correo)** para ingresar de inmediato.")
 
-        with tab_key:
-            st.markdown("#### Ingreso con Clave de Administrador, Cliente o Pase Beta")
-            with st.form("login_form"):
-                pwd_input = st.text_input("Contraseña de Acceso", type="password")
-                submit_login = st.form_submit_button("Ingresar", type="primary", use_container_width=True)
+        with tab_admin:
+            st.markdown("#### Ingreso Exclusivo de Administrador")
+            with st.form("admin_login_form_pf"):
+                pwd_input = st.text_input("Clave de Administrador", type="password")
+                submit_login = st.form_submit_button("Ingresar como Administrador", type="primary", use_container_width=True)
 
                 if submit_login:
-                    if pwd_input == admin_pwd:
+                    if not admin_pwd:
+                        st.error("❌ No se ha configurado ADMIN_PASSWORD en Secrets.")
+                    elif pwd_input.strip() == admin_pwd:
                         st.session_state["rol"] = "admin"
                         st.session_state["user_name"] = "Administrador"
                         st.rerun()
-                    elif pwd_input == client_pwd:
-                        st.session_state["rol"] = "cliente"
-                        st.session_state["user_name"] = "Cliente Pro"
-                        st.rerun()
-                    elif pwd_input == trial_pwd:
-                        st.session_state["rol"] = "trial"
-                        st.session_state["user_name"] = "Invitado Beta"
-                        st.rerun()
                     else:
-                        st.error("❌ Contraseña incorrecta. Verifique sus credenciales.")
+                        st.error("❌ Clave de administrador incorrecta.")
 
         st.markdown("---")
         with st.expander("⚖️ Términos de Uso, Política de Privacidad, Cookies y Descargo de Riesgo", expanded=False):
             st.markdown("""
             - **Naturaleza del Software:** Esta plataforma es una herramienta tecnológica de simulación histórica y auditoría estadística. **No constituye asesoría financiera, recomendación de inversión ni gestión de capital.**
             - **Descargo de Riesgo:** Operar en mercados financieros conlleva un alto nivel de riesgo. Los resultados obtenidos en simulaciones históricas o fuera de muestra no garantizan rendimientos futuros.
-            - **Privacidad y Cookies:** Solo recopilamos tu nombre y correo electrónico para gestionar tu licencia o período de prueba de 7 días y enviarte soporte técnico. No vendemos ni cedemos tus datos a terceros.
+            - **Privacidad y Cookies:** Solo recopilamos tu nombre y correo electrónico para gestionar tu período de prueba de 7 días y enviarte soporte técnico. No vendemos ni cedemos tus datos a terceros.
             """)
         st.stop()
 
-    if st.session_state["rol"] in ("cliente", "trial"):
+    if st.session_state["rol"] == "trial":
         st.markdown("<style>#MainMenu {visibility: hidden;} footer {visibility: hidden;} [data-testid='stToolbar'] {visibility: hidden;}</style>", unsafe_allow_html=True)
 
     st.sidebar.markdown("---")
@@ -157,10 +152,11 @@ def enforce_auth_gate(app_title: str, app_subtitle: str, project_root: Path) -> 
                 csv_leads.read_text(encoding="utf-8"),
                 file_name=f"usuarios_{project_root.name}.csv",
                 mime="text/csv",
-                use_container_width=True
+                use_container_width=True,
+                key="btn_dl_leads_pf"
             )
 
-    if st.sidebar.button("🚪 Cerrar Sesión", use_container_width=True):
+    if st.sidebar.button("🚪 Cerrar Sesión", use_container_width=True, key="btn_logout_pf"):
         st.session_state["rol"] = None
         st.session_state["user_email"] = ""
         st.session_state["user_name"] = ""
