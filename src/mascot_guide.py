@@ -309,14 +309,7 @@ _THEMES = {
 
 
 def render_mascot_card(state: str, title: str, message: str, passed: bool | None = None) -> None:
-    """
-    Renderiza una tarjeta compacta con el Gato Cuantitativo Blanco con Lentes.
-    Estados soportados:
-      - 'guia_inicio': bienvenida y guía rápida.
-      - 'analizando': revisión de presets / reglas y advertencia de Trailing DD.
-      - 'ups_caida': error de lectura o columna faltante.
-      - 'veredicto': usa passed=True (celebrando con trofeo) o passed=False (casco y curita).
-    """
+    """Renderiza al Gato Cuantitativo Blanco con Lentes flotando sin fondo en el panel."""
     if state == "veredicto":
         theme_key = "veredicto_ok" if passed else "veredicto_riesgo"
     else:
@@ -326,29 +319,47 @@ def render_mascot_card(state: str, title: str, message: str, passed: bool | None
     img_uri = _svg_to_data_uri(theme["svg"]())
     safe_title = html.escape(str(title))
     safe_msg = html.escape(str(message))
-    safe_badge = html.escape(theme["badge"])
+
+    accent_map = {
+        "guia_inicio": ("#38bdf8", "GUÍA INICIAL"),
+        "analizando": ("#a78bfa", "REVISIÓN DE REGLAS"),
+        "ups_caida": ("#f59e0b", "¡UPS! REVISAR ARCHIVO"),
+        "veredicto_ok": ("#10b981", "VEREDICTO APROBADO"),
+        "veredicto_riesgo": ("#ef4444", "ALERTA DE PROTECCIÓN"),
+    }
+    accent, badge_clean = accent_map.get(theme_key, ("#38bdf8", "COPILOTO PROPPAWLAB"))
 
     card_html = f"""
     <div style="
         display: flex;
         align-items: center;
         gap: 14px;
-        background: {theme['bg']};
-        border: 1.5px solid {theme['border']};
-        border-radius: 12px;
-        padding: 10px 16px;
-        margin: 8px 0 14px 0;
-        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+        background: transparent;
+        padding: 4px 2px;
+        margin: 6px 0 14px 0;
     ">
-        <img src="{img_uri}" alt="Gato Cuantitativo" style="width: 82px; height: 82px; flex-shrink: 0;"/>
-        <div style="min-width: 0;">
-            <div style="font-size: 0.70rem; font-weight: 800; letter-spacing: 0.06em; color: {theme['title_color']}; opacity: 0.85; margin-bottom: 2px;">
-                🐱 {safe_badge}
+        <img src="{img_uri}" alt="Gato Cuantitativo PropPawLab" style="
+            width: 84px;
+            height: 84px;
+            flex-shrink: 0;
+            filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.35));
+        "/>
+        <div style="
+            min-width: 0;
+            flex: 1;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid {accent}55;
+            border-left: 3px solid {accent};
+            border-radius: 14px;
+            padding: 10px 16px;
+        ">
+            <div style="font-size: 0.70rem; font-weight: 800; letter-spacing: 0.06em; color: {accent}; margin-bottom: 2px;">
+                🐱 {badge_clean}
             </div>
-            <div style="font-size: 1.02rem; font-weight: 700; color: {theme['title_color']}; margin-bottom: 3px;">
+            <div style="font-size: 1.00rem; font-weight: 700; color: {accent}; margin-bottom: 3px;">
                 {safe_title}
             </div>
-            <div style="font-size: 0.90rem; line-height: 1.4; color: {theme['text_color']};">
+            <div style="font-size: 0.88rem; line-height: 1.42; opacity: 0.92;">
                 {safe_msg}
             </div>
         </div>
