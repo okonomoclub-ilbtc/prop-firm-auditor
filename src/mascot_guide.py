@@ -318,7 +318,7 @@ def render_mascot_card(state: str, title: str, message: str, passed: bool | None
     theme = _THEMES[theme_key]
     img_uri = _svg_to_data_uri(theme["svg"]())
     safe_title = html.escape(str(title))
-    safe_msg = html.escape(str(message))
+    safe_msg = html.escape(str(message)).replace("\n", "<br/>")
 
     accent_map = {
         "guia_inicio": ("#38bdf8", "GUÍA INICIAL"),

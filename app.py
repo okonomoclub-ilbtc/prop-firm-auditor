@@ -220,14 +220,14 @@ def _parse_rules_from_text(text: str) -> dict:
 
 
 st.set_page_config(
-    page_title="🛡️ Prop-Firm Auditor | Simulador Pre-Fondeo para Traders",
+    page_title="🛡️ PropPawLab | Simulador Pre-Fondeo para Traders",
     page_icon="🛡️",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 enforce_auth_gate(
-    "Prop-Firm Auditor | Simulador Pre-Fondeo",
+    "PropPawLab | Simulador Pre-Fondeo",
     "Audita tu historial real (MT4/MT5, cTrader, NinjaTrader, Tradovate, TradeLocker o CSV) y verifica si aprobarías tu examen de fondeo antes de pagarlo.",
     Path(__file__).parent,
 )
@@ -309,21 +309,16 @@ if st.sidebar.button("🧹 Limpiar Sesión / Reiniciar", use_container_width=Tru
     _reset_session()
 
 # --- Header ---
-st.markdown('<div class="main-header">🛡️ Prop-Firm Auditor | Simulador Pre-Fondeo</div>', unsafe_allow_html=True)
+st.markdown('<div class="main-header">🛡️ PropPawLab | Simulador Pre-Fondeo</div>', unsafe_allow_html=True)
 st.markdown('<div class="sub-header">Sube tu historial real antes de pagar un examen y descubre si aprobarías, en qué firma te iría mejor y con qué lotaje óptimo.</div>', unsafe_allow_html=True)
 
 render_mascot_card(
     "guia_inicio",
-    "¡Hola, trader! Hagamos una prueba antes de pagar tu examen",
-    "Elige tu mercado (Forex/CFD o Futuros CME) y preset en la barra izquierda. Luego sube tu historial o usa un perfil Demo, y prueba el slider de lotaje para optimizar tu riesgo.",
+    "¡Hola, trader! Auditemos tu cuenta en 3 pasos antes de pagar el examen:",
+    "Paso 1: Elige tu mercado (Forex/CFD o Futuros CME) y preset (FTMO, FundedNext, Topstep, Apex) en la barra izquierda.\n"
+    "Paso 2: Sube tu historial real (MT4/MT5, cTrader, NinjaTrader, Tradovate, TradeLocker o CSV) o selecciona una cuenta Demo.\n"
+    "Paso 3: Revisa tu Dictamen Cuantitativo, ajusta el Multiplicador de Lotaje y compara en qué firma aprobarías hoy."
 )
-
-with st.expander("📘 Guía Rápida: Cómo Auditar tu Historial en 3 Pasos", expanded=False):
-    st.markdown("""
-    1. **Configura tu Mercado y Firma (Barra Lateral):** elige **Forex / CFD** o **Futuros (CME)** y un preset real (**FTMO**, **FundedNext**, **Topstep**, **Apex**).
-    2. **Sube tu Historial Real:** soporta **HTML/XLSX/XML de MT4/MT5**, **CSV de NinjaTrader/Tradovate/cTrader/TradeLocker** y **PDF**. Si algún CSV inusual no se detecta solo, podrás asignar manualmente las columnas.
-    3. **Optimiza y Compara:** mueve el **Multiplicador de Lotaje (0.25× – 2.0×)**, revisa la pestaña **Comparativa Multi-Firma**, el **Desglose Visual** por activo/hora/día y descarga tu **Informe HTML imprimible**.
-    """)
 
 # --- Rules PDF / Text override (shared across tabs) ---
 with st.expander("📋 Cargar Reglas desde PDF o Texto (Opcional — Sobrescribe solo los valores detectados)", expanded=False):
@@ -708,7 +703,7 @@ if trades_df is not None and not trades_df.empty:
             comparison_df=comparison_df,
         )
         daily_csv = pd.DataFrame(audit_res["daily_stats"]).to_csv(index=False)
-        report_md = f"""# Dictamen Pre-Fondeo — Prop-Firm Auditor
+        report_md = f"""# Dictamen Pre-Fondeo — PropPawLab
 **Fecha:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
 **Preset:** {selected_preset} | **Mercado:** {market_mode} | **Escala Lotaje:** {risk_scale:.2f}x
 **Veredicto:** {exec_status}
